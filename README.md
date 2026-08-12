@@ -51,7 +51,7 @@ A melhor parte: não precisa dar `npm install` nem rodar nenhum servidor.
 
 1. Clone este repositório:
    ```bash
-   git clone git@github.com-neylonsantos:neylonsantos/conota.git
+   git clone git@github.com:neylonsantos/conota.git
    ```
 2. Entre na pasta do projeto.
 3. Dê um duplo-clique no arquivo `index.html` para abri-lo no seu navegador.
