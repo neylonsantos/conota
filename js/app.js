@@ -77,19 +77,53 @@
 
         editor.addEventListener('input', calculate);
 
-        // ---------- Dragging logic ----------
+        // ---------- Visual Viewport & Keyboard Offset Handler ----------
+        function updateViewport() {
+            if (window.visualViewport) {
+                const vv = window.visualViewport;
+                // Calculate virtual keyboard height (difference between window height and visual viewport)
+                const keyboardHeight = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+                
+                document.documentElement.style.setProperty('--keyboard-offset', `${Math.round(keyboardHeight)}px`);
+                
+                if (keyboardHeight > 50) {
+                    document.body.classList.add('keyboard-open');
+                } else {
+                    document.body.classList.remove('keyboard-open');
+                }
+            }
+            
+            // Clean up desktop drag styles when in mobile mode
+            if (window.innerWidth <= 640 && card) {
+                card.style.left = '';
+                card.style.top = '';
+                card.style.width = '';
+                card.style.right = '';
+                card.style.bottom = '';
+            }
+        }
+
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', updateViewport);
+            window.visualViewport.addEventListener('scroll', updateViewport);
+        }
+        window.addEventListener('resize', updateViewport);
+
+        // ---------- Dragging logic (Desktop only) ----------
         const card = document.querySelector('.result-card');
         let isDragging = false;
         let startX, startY, initialLeft, initialTop;
 
         function onPointerDown(e) {
+            // Disable dragging on mobile to keep the fixed HUD layout above the keyboard
+            if (window.innerWidth <= 640) return;
+            
             // Permite apenas o clique esquerdo do mouse ou touch
             if (e.pointerType === 'mouse' && e.button !== 0) return;
             
             isDragging = true;
             
-            // Grava a posição atual relativa ao offsetParent (main) ANTES de adicionar a classe "dragging",
-            // que altera a escala e poderia dar um pequeno pulo
+            // Grava a posição atual relativa ao offsetParent (main) ANTES de adicionar a classe "dragging"
             initialLeft = card.offsetLeft;
             initialTop = card.offsetTop;
             
@@ -101,12 +135,7 @@
             card.style.right = 'auto';
             card.style.bottom = 'auto';
             
-            // Caso seja mobile e ele estivesse grudado na borda inferior, restaura o raio
-            if (window.innerWidth <= 640) {
-                card.style.borderRadius = '20px';
-            }
-            
-            // Aplica a posição relativa correta (usando os offsetTop e offsetLeft lidos)
+            // Aplica a posição relativa correta
             card.style.left = initialLeft + 'px';
             card.style.top = initialTop + 'px';
             
@@ -117,7 +146,7 @@
         }
 
         function onPointerMove(e) {
-            if (!isDragging) return;
+            if (!isDragging || window.innerWidth <= 640) return;
             
             const dx = e.clientX - startX;
             const dy = e.clientY - startY;
@@ -140,7 +169,9 @@
             if (!isDragging) return;
             isDragging = false;
             card.classList.remove('dragging');
-            card.releasePointerCapture(e.pointerId);
+            try {
+                card.releasePointerCapture(e.pointerId);
+            } catch (err) {}
         }
 
         card.addEventListener('pointerdown', onPointerDown);
@@ -149,6 +180,7 @@
         card.addEventListener('pointercancel', onPointerUp);
 
         // Initial setup
+        updateViewport();
         moveHighlight(segmentedEl.querySelector('.segment.active'));
         calculate();
 
@@ -158,7 +190,11 @@
                 editor.value = savedText;
             }
             calculate();
-            editor.focus();
+            updateViewport();
+            // Don't auto-focus on mobile to prevent unwanted immediate keyboard popup on page load
+            if (window.innerWidth > 640) {
+                editor.focus();
+            }
         });
 
         // ---------- Modal Logic ----------
