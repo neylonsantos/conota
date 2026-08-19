@@ -78,6 +78,27 @@
         editor.addEventListener('input', calculate);
 
         // ---------- Visual Viewport & Keyboard Offset Handler ----------
+        function clampCardPosition() {
+            if (!card || !card.style.top || !card.style.left) return;
+            const maxW = window.innerWidth;
+            const maxH = (window.visualViewport ? window.visualViewport.height : window.innerHeight);
+            const padding = 12;
+            const headerEl = document.querySelector('header');
+            const minTop = headerEl ? (headerEl.getBoundingClientRect().bottom + padding) : padding;
+            
+            let currentLeft = parseFloat(card.style.left) || padding;
+            let currentTop = parseFloat(card.style.top) || minTop;
+            
+            const maxLeft = Math.max(padding, maxW - card.offsetWidth - padding);
+            const maxTop = Math.max(minTop, maxH - card.offsetHeight - padding);
+            
+            currentLeft = Math.max(padding, Math.min(maxLeft, currentLeft));
+            currentTop = Math.max(minTop, Math.min(maxTop, currentTop));
+            
+            card.style.left = currentLeft + 'px';
+            card.style.top = currentTop + 'px';
+        }
+
         function updateViewport() {
             if (window.visualViewport) {
                 const vv = window.visualViewport;
@@ -93,14 +114,7 @@
                 }
             }
             
-            // Clean up desktop drag styles when in mobile mode
-            if (window.innerWidth <= 640 && card) {
-                card.style.left = '';
-                card.style.top = '';
-                card.style.width = '';
-                card.style.right = '';
-                card.style.bottom = '';
-            }
+            clampCardPosition();
         }
 
         if (window.visualViewport) {
@@ -109,33 +123,26 @@
         }
         window.addEventListener('resize', updateViewport);
 
-        // ---------- Dragging logic (Desktop only) ----------
+        // ---------- Dragging logic (Mobile & Desktop) ----------
         const card = document.querySelector('.result-card');
         let isDragging = false;
         let startX, startY, initialLeft, initialTop;
 
         function onPointerDown(e) {
-            // Disable dragging on mobile to keep the fixed HUD layout above the keyboard
-            if (window.innerWidth <= 640) return;
-            
             // Permite apenas o clique esquerdo do mouse ou touch
             if (e.pointerType === 'mouse' && e.button !== 0) return;
             
             isDragging = true;
             
-            // Grava a posição atual relativa ao offsetParent (main) ANTES de adicionar a classe "dragging"
-            initialLeft = card.offsetLeft;
-            initialTop = card.offsetTop;
+            // Grava a posição visual exata na tela antes de iniciar o drag
+            const rect = card.getBoundingClientRect();
+            initialLeft = rect.left;
+            initialTop = rect.top;
             
             card.classList.add('dragging');
-            const rect = card.getBoundingClientRect();
-            
-            // Fixa as dimensões para evitar que ele estique ao remover right/bottom
-            card.style.width = rect.width + 'px';
+            card.style.position = 'fixed';
             card.style.right = 'auto';
             card.style.bottom = 'auto';
-            
-            // Aplica a posição relativa correta
             card.style.left = initialLeft + 'px';
             card.style.top = initialTop + 'px';
             
@@ -146,7 +153,7 @@
         }
 
         function onPointerMove(e) {
-            if (!isDragging || window.innerWidth <= 640) return;
+            if (!isDragging) return;
             
             const dx = e.clientX - startX;
             const dy = e.clientY - startY;
@@ -154,12 +161,17 @@
             let newLeft = initialLeft + dx;
             let newTop = initialTop + dy;
             
-            // Container pai (geralmente document.body ou a main)
-            const parent = card.offsetParent || document.body;
+            const maxW = window.innerWidth;
+            const maxH = (window.visualViewport ? window.visualViewport.height : window.innerHeight);
+            const padding = 12;
+            const headerEl = document.querySelector('header');
+            const minTop = headerEl ? (headerEl.getBoundingClientRect().bottom + padding) : padding;
             
-            // Mantém a caixa dentro dos limites do container
-            newLeft = Math.max(0, Math.min(parent.clientWidth - card.offsetWidth, newLeft));
-            newTop = Math.max(0, Math.min(parent.clientHeight - card.offsetHeight, newTop));
+            const maxLeft = Math.max(padding, maxW - card.offsetWidth - padding);
+            const maxTop = Math.max(minTop, maxH - card.offsetHeight - padding);
+            
+            newLeft = Math.max(padding, Math.min(maxLeft, newLeft));
+            newTop = Math.max(minTop, Math.min(maxTop, newTop));
             
             card.style.left = newLeft + 'px';
             card.style.top = newTop + 'px';
